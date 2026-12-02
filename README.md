@@ -187,7 +187,9 @@ A second sheet, **About**, records the settings used for that run.
 
 | Message | Fix |
 |---|---|
+| Windows: `Python was not found; run without arguments to install from the Microsoft Store...` | Python is usually installed but not reachable as `python`. See [Windows: "Python was not found"](#windows-python-was-not-found) below. |
 | `python: command not found` / `'python' is not recognized` | Try `python3` or `py`. If none work, install Python (section 1). |
+| `can't open file '...garnet_recalc.py': [Errno 2] No such file or directory` | The terminal is in the wrong folder (e.g. `C:\WINDOWS\system32`). Move to the project folder first, e.g. `cd "$HOME\Downloads\garnet_recalc"`, then run the command again. |
 | `No module named openpyxl` / `needs the 'xlrd' package` | Run `python -m pip install -r requirements.txt`. |
 | `Input file not found` | Check the path. Use quotes if it contains spaces. |
 | `Cell X5 contains 'n.d.', which is not a number` | Replace that cell with a number or delete its contents. |
@@ -197,6 +199,54 @@ A second sheet, **About**, records the settings used for that run.
 | `The output file is the same as the input file` | You used `-o` with your data file's name. Choose a different name. |
 | `The output file must end in .xlsx` | Change the `-o` name to end in `.xlsx`. |
 | `No analyses found` | Data does not start in column L. Use `--first-column`. |
+
+### Windows: "Python was not found"
+
+```
+PS C:\> python --version
+Python was not found; run without arguments to install from the Microsoft Store, or disable
+this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+```
+
+**Why it happens:** Windows includes placeholder `python` and `python3` commands
+that only point to the Microsoft Store. The installer from python.org does not
+always replace them, so PowerShell finds the placeholder instead of your real
+Python. Python itself is usually installed correctly. If you have a *Python 3.x*
+entry in the Start menu, it is.
+
+**Fix 1 (try this first): use the `py` command.** The python.org installer
+includes a launcher called `py`. Check it:
+
+```bash
+py --version
+```
+
+If it prints a version (e.g. `Python 3.14.4`), use `py` in place of `python` in
+every command in this README:
+
+```bash
+py -m pip install -r requirements.txt
+```
+
+```bash
+py test_garnet_recalc.py
+```
+
+```bash
+py garnet_recalc.py "C:\path\to\your_data.xls"
+```
+
+**Fix 2: turn off the placeholder.** Open *Settings → Apps → Advanced app
+settings → App execution aliases* and switch **off** the two *App Installer*
+entries for `python.exe` and `python3.exe`. Close PowerShell, open a new
+window, and try `python --version` again.
+
+**Fix 3: add Python to PATH.** Run the Python installer again, choose
+**Modify**, then **Next**, and tick **"Add Python to environment variables"**.
+Close PowerShell, open a new window, and try `python --version` again.
+
+If `py --version` also fails and there is no Python entry in the Start menu,
+Python is not installed. Install it as described in section 1.
 
 ---
 
