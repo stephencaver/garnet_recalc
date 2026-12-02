@@ -1,0 +1,12 @@
+# Keep analytical data and results out of the repository.
+*.xls
+*.xlsx
+*.xlsm
+*.csv
+example/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
