@@ -109,6 +109,43 @@ class EndToEnd(unittest.TestCase):
             self.assertAlmostEqual(r["M30"].value, GRT2_SHEET["cations"]["Fe2O3"], delta=TOL)
             self.assertAlmostEqual(r["M37"].value, GRT2_SHEET["XFe_total"], delta=TOL)
 
+    def test_empty_columns_are_skipped(self):
+        import openpyxl
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "in.xlsx")
+            out = os.path.join(d, "out.xlsx")
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "Garnet"
+            ws.cell(1, 12, "label only")          # L: label, no data
+            ws.cell(1, 13, "zeros")                # M: all zeros
+            for i, ox in enumerate(g.ORDER):
+                ws.cell(2 + i, 13, 0)
+                ws.cell(2 + i, 14, GRT1[ox])       # N: real analysis
+            ws.cell(1, 14, "grt1")
+            wb.save(src)
+
+            g.main([src, "-o", out])
+
+            r = openpyxl.load_workbook(out)["Garnet"]
+            self.assertEqual(r["L14"].value, "grt1")
+            self.assertIsNone(r["M14"].value)
+
+    def test_only_empty_columns_stops_cleanly(self):
+        import openpyxl
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "in.xlsx")
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.cell(1, 12, "label only")
+            wb.save(src)
+            with self.assertRaises(SystemExit):
+                g.main([src, "-o", os.path.join(d, "out.xlsx")])
+
+    def test_recalculate_all_zero_raises_clear_error(self):
+        with self.assertRaises(ValueError):
+            g.recalculate({ox: 0.0 for ox in g.ORDER})
+
 
 class OutputSafety(unittest.TestCase):
     def setUp(self):
