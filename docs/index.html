@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garnet recalculation</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #fff; --ink: #1d1d1b; --muted: #5f5f5a; --line: #dcdcd6;
+    --accent: #7a1f2b; --accent-ink: #fff; --warn-bg: #fff4d6; --warn-line: #e0c15a;
+    --bad-bg: #fde4e4; --bad-line: #d88; --ok: #2d6a3e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a19; --card: #242422; --ink: #ececea; --muted: #a8a8a2; --line: #3a3a37;
+      --accent: #d9737f; --accent-ink: #1a1a19; --warn-bg: #3a3218; --warn-line: #8a7426;
+      --bad-bg: #42201f; --bad-line: #a55; --ok: #7cc48e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; max-width: 70ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 20px; margin-bottom: 20px; }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 36px 20px;
+          text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop:hover, #drop.over, #drop:focus-visible { border-color: var(--accent); outline: none; }
+  #drop strong { display: block; font-size: 1.1rem; margin-bottom: 4px; }
+  #drop span { color: var(--muted); }
+  #fileName { margin-top: 10px; font-weight: 600; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+          gap: 14px 20px; margin-top: 18px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: .92rem; color: var(--muted); }
+  label.f input, label.f select { font: inherit; color: var(--ink); background: var(--bg);
+          border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  label.chk { display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; }
+  label.chk input { margin-top: 4px; }
+  .actions { margin-top: 18px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; font-weight: 600; border-radius: 6px; padding: 9px 18px; cursor: pointer;
+           border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  .msg { border-radius: 8px; padding: 10px 14px; margin: 0 0 10px; }
+  .msg.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+  .msg.err { background: var(--bad-bg); border: 1px solid var(--bad-line); }
+  .summary { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 14px; }
+  .summary div { font-size: .9rem; color: var(--muted); }
+  .summary b { display: block; font-size: 1.5rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--card); font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+  td { font-variant-numeric: tabular-nums; }
+  tr.bad td { background: var(--bad-bg); }
+  td.flags { text-align: left; white-space: normal; min-width: 420px; }
+  .ok { color: var(--ok); }
+  details { margin-top: 8px; }
+  details p, details li { color: var(--muted); font-size: .93rem; max-width: 75ch; }
+  code { font-size: .9em; }
+  footer { color: var(--muted); font-size: .85rem; margin-top: 30px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Garnet recalculation</h1>
+  <p class="lead">Recalculates every garnet microprobe analysis in a spreadsheet at once:
+    normalize to 8 cations, Fe³⁺ from charge balance, FeO split into FeO + Fe₂O₃.
+    Same method and numbers as the <em>Garnet</em> sheet of FeO_separation_sheet.xls.
+    Your file is processed on this computer and is not uploaded anywhere.</p>
+
+  <section class="card">
+    <h2>1. Choose your spreadsheet</h2>
+    <div id="drop" tabindex="0" role="button" aria-describedby="dropHelp">
+      <strong>Drop a .xlsx or .xls file here</strong>
+      <span id="dropHelp">or click to browse</span>
+      <div id="fileName"></div>
+    </div>
+    <input type="file" id="file" accept=".xlsx,.xlsm,.xls" class="hidden">
+
+    <div class="opts">
+      <label class="f">Sheet
+        <select id="sheet" disabled><option>(choose a file first)</option></select></label>
+      <label class="f">First analysis column
+        <input id="firstCol" value="L" maxlength="3" autocomplete="off"></label>
+      <label class="f">Flag totals below (wt%)
+        <input id="totalMin" type="number" step="0.1" value="98.5"></label>
+      <label class="f">Flag totals above (wt%)
+        <input id="totalMax" type="number" step="0.1" value="101.5"></label>
+    </div>
+    <div class="opts">
+      <label class="chk"><input type="checkbox" id="zeroNeg" checked>
+        <span>Set negative values to 0 before calculating
+          <br><small>(untick to reproduce the original spreadsheet exactly)</small></span></label>
+    </div>
+
+    <details>
+      <summary>How should the spreadsheet be laid out?</summary>
+      <p>Same layout as the Garnet sheet: one analysis per column, starting at column L.</p>
+      <ul>
+        <li>Row 1: analysis name</li>
+        <li>Rows 2–10: SiO2, TiO2, Al2O3, Cr2O3, Fe2O3, FeO, MnO, MgO, CaO (wt%), in that order</li>
+        <li>Fe2O3: leave 0 or blank unless it was actually measured. If it is above 0, that
+          analysis is normalized to 12 oxygens and Fe³⁺ is not recalculated.</li>
+        <li>Column K may hold oxide labels; if it does, the order is checked.</li>
+        <li>Blank oxide cells count as 0. Columns with no oxide values are skipped.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="card hidden" id="out">
+    <h2>2. Results</h2>
+    <div id="messages"></div>
+    <div id="resultBody" class="hidden">
+      <div class="summary">
+        <div><b id="nAnalyses">0</b>analyses</div>
+        <div><b id="nTotal">0</b>totals out of range</div>
+        <div><b id="nFe">0</b>with Fe³⁺ &gt; total Fe</div>
+      </div>
+      <div class="actions" style="margin: 0 0 16px">
+        <button id="download">Download results (.xlsx)</button>
+      </div>
+      <div class="tablewrap"><table id="table"></table></div>
+      <p style="color:var(--muted);font-size:.88rem">Red rows: total out of range or Fe²⁺ negative.
+        The downloaded file has the full Normalized Analysis box (wt%, cations, totals, X(Fe)) and all flags.</p>
+    </div>
+  </section>
+
+  <footer>Method and source: <a href="https://github.com/stephencaver/garnet_recalc">github.com/stephencaver/garnet_recalc</a>.
+    Reads spreadsheets with SheetJS (Apache 2.0).</footer>
+</main>
+
+<script src="xlsx.full.min.js"></script>
+<script src="garnet_calc.js"></script>
+<script>
+(function () {
+  "use strict";
+  var G = window.GarnetCalc;
+  var $ = function (id) { return document.getElementById(id); };
+  var book = null, fileBase = "", lastOutput = null;
+
+  // ---- file choice --------------------------------------------------
+  var drop = $("drop"), input = $("file");
+  drop.addEventListener("click", function () { input.click(); });
+  drop.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
+  });
+  ["dragenter", "dragover"].forEach(function (t) {
+    drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); });
+  });
+  ["dragleave", "drop"].forEach(function (t) {
+    drop.addEventListener(t, function () { drop.classList.remove("over"); });
+  });
+  drop.addEventListener("drop", function (e) {
+    e.preventDefault();
+    if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+  });
+  input.addEventListener("change", function () { if (input.files.length) loadFile(input.files[0]); });
+
+  function loadFile(f) {
+    $("fileName").textContent = f.name;
+    fileBase = f.name.replace(/\.[^.]+$/, "");
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        book = XLSX.read(new Uint8Array(reader.result), { type: "array" });
+      } catch (err) {
+        book = null;
+        return show([["err", "Could not read this file as a spreadsheet: " + err.message]]);
+      }
+      var sel = $("sheet");
+      sel.innerHTML = "";
+      book.SheetNames.forEach(function (n) {
+        var o = document.createElement("option"); o.value = o.textContent = n; sel.appendChild(o);
+      });
+      sel.value = book.SheetNames.indexOf("Garnet") >= 0 ? "Garnet" : book.SheetNames[0];
+      sel.disabled = false;
+      run();
+    };
+    reader.readAsArrayBuffer(f);
+  }
+
+  // Re-run whenever an option changes.
+  ["sheet", "firstCol", "totalMin", "totalMax", "zeroNeg"].forEach(function (id) {
+    $(id).addEventListener("change", function () { if (book) run(); });
+  });
+
+  // ---- calculation --------------------------------------------------
+  function opts() {
+    return {
+      firstCol: $("firstCol").value.trim() || "L",
+      totalMin: parseFloat($("totalMin").value),
+      totalMax: parseFloat($("totalMax").value),
+      zeroNegatives: $("zeroNeg").checked
+    };
+  }
+
+  function sheetReader(ws) {
+    var ref = ws["!ref"];
+    var range = ref ? XLSX.utils.decode_range(ref) : { e: { r: -1, c: -1 } };
+    return {
+      ncols: range.e.c + 1,
+      cell: function (r, c) {
+        var x = ws[XLSX.utils.encode_cell({ r: r - 1, c: c - 1 })];
+        if (!x || x.v === undefined || x.v === null || x.v === "") return null;
+        return x.v;
+      }
+    };
+  }
+
+  function run() {
+    var o = opts(), msgs = [];
+    if (isNaN(o.totalMin) || isNaN(o.totalMax)) return show([["err", "Enter numbers for the total range."]]);
+    var name = $("sheet").value, ws = book.Sheets[name];
+    var data;
+    try {
+      G.columnIndex(o.firstCol);
+      var sr = sheetReader(ws);
+      data = G.readAnalyses(sr.cell, sr.ncols, o.firstCol);
+    } catch (err) {
+      return show([["err", err.message]]);
+    }
+    data.warnings.forEach(function (w) { msgs.push(["warn", w]); });
+    data.skipped.forEach(function (a) {
+      msgs.push(["warn", "Skipped column " + a.column + " ('" + a.label +
+                 "'): rows 2–10 are all blank, zero or negative."]);
+    });
+    if (!data.analyses.length) {
+      msgs.push(["err", "No usable analyses in sheet '" + name + "' from column " +
+        o.firstCol.toUpperCase() + " onwards. Check the sheet and first column above, and that " +
+        "the oxides are in rows 2–10. If the cells are formulas, open the file in Excel, " +
+        "save it, and try again."]);
+      return show(msgs);
+    }
+    var results = data.analyses.map(function (a) { return G.recalculate(a.wt, o.zeroNegatives); });
+    lastOutput = { analyses: data.analyses, results: results, opts: o };
+    show(msgs, data.analyses, results, o);
+  }
+
+  // ---- display ------------------------------------------------------
+  function fmt(v, d) { return v === null || v === undefined ? "" : v.toFixed(d); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
+
+  function show(msgs, analyses, results, o) {
+    $("out").classList.remove("hidden");
+    $("messages").innerHTML = msgs.map(function (m) {
+      return '<p class="msg ' + m[0] + '">' + esc(m[1]) + "</p>";
+    }).join("");
+    if (!analyses) { $("resultBody").classList.add("hidden"); lastOutput = null; return; }
+    $("resultBody").classList.remove("hidden");
+
+    var nTot = 0, nFe = 0;
+    var head = "<tr><th>Analysis</th><th>Input total</th><th>Check</th><th>Total wt%</th>" +
+      "<th>FeO wt%</th><th>Fe₂O₃ wt%</th><th>Si</th><th>Al</th><th>Fe³⁺</th><th>Fe²⁺</th>" +
+      "<th>Mn</th><th>Mg</th><th>Ca</th><th>FeT/(FeT+Mg)</th><th>Fe²⁺/(Fe²⁺+Mg)</th><th>Notes</th></tr>";
+    var body = analyses.map(function (a, j) {
+      var r = results[j], c = r.cations;
+      var check = G.totalCheck(r.input_total, o.totalMin, o.totalMax);
+      if (check !== "OK") nTot++;
+      if (r.fe_note) nFe++;
+      var notes = [r.fe_note, r.charge_note, r.cubic_note, r.oct_note, r.tet_note]
+        .filter(Boolean);
+      if (r.fe2o3_measured) notes.unshift("Fe₂O₃ measured (12 O)");
+      if (a.blanks.length) notes.push("blank: " + a.blanks.join(", "));
+      if (r.zeroed.length) notes.push("negatives set to 0: " + r.zeroed.join(", "));
+      var bad = check !== "OK" || r.fe_note;
+      return "<tr" + (bad ? ' class="bad"' : "") + "><td>" + esc(a.label) + "</td><td>" +
+        fmt(r.input_total, 2) + "</td><td" + (check === "OK" ? ' class="ok"' : "") + ">" + check +
+        "</td><td>" + fmt(r.total_wt, 2) + "</td><td>" + fmt(r.wt.FeO, 2) + "</td><td>" +
+        fmt(r.wt.Fe2O3, 2) + "</td><td>" + fmt(c.SiO2, 3) + "</td><td>" + fmt(c.Al2O3, 3) +
+        "</td><td>" + fmt(c.Fe2O3, 3) + "</td><td>" + fmt(c.FeO, 3) + "</td><td>" + fmt(c.MnO, 3) +
+        "</td><td>" + fmt(c.MgO, 3) + "</td><td>" + fmt(c.CaO, 3) + "</td><td>" +
+        fmt(r.XFe_total, 3) + "</td><td>" + fmt(r.XFe_ferrous, 3) + '</td><td class="flags">' +
+        esc(notes.join("; ")) + "</td></tr>";
+    }).join("");
+    $("table").innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
+    $("nAnalyses").textContent = analyses.length;
+    $("nTotal").textContent = nTot;
+    $("nFe").textContent = nFe;
+  }
+
+  // ---- download -----------------------------------------------------
+  $("download").addEventListener("click", function () {
+    if (!lastOutput) return;
+    var o = lastOutput.opts;
+    var rows = G.outputGrid(lastOutput.analyses, lastOutput.results, o);
+    var wb = XLSX.utils.book_new();
+    var ws = XLSX.utils.aoa_to_sheet(rows);
+    var start = G.columnIndex(o.firstCol), cols = [];
+    for (var i = 0; i < start + lastOutput.analyses.length; i++) cols.push({ wch: i === start - 2 ? 24 : 18 });
+    ws["!cols"] = cols;
+    XLSX.utils.book_append_sheet(wb, ws, "Garnet");
+    var about = G.ABOUT.concat([
+      "Negative wt% values set to 0 before calculating: " + (o.zeroNegatives ? "yes" : "no"),
+      "Total check range: " + o.totalMin + " - " + o.totalMax + " wt% (input total, all Fe as FeO)"
+    ]).map(function (t) { return [t]; });
+    var wsA = XLSX.utils.aoa_to_sheet(about);
+    wsA["!cols"] = [{ wch: 100 }];
+    XLSX.utils.book_append_sheet(wb, wsA, "About");
+    XLSX.writeFile(wb, (fileBase || "garnet") + "_garnet_results.xlsx");
+  });
+})();
+</script>
+</body>
+</html>
