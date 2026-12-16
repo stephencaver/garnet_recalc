@@ -5,7 +5,11 @@ spreadsheet (FeO_separation_sheet.xls, Garnet sheet).
 Run with:   python test_garnet_recalc.py
 All tests should print "ok". Run this after any change to garnet_recalc.py.
 """
+import json
 import os
+import random
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -145,6 +149,45 @@ class EndToEnd(unittest.TestCase):
     def test_recalculate_all_zero_raises_clear_error(self):
         with self.assertRaises(ValueError):
             g.recalculate({ox: 0.0 for ox in g.ORDER})
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+JS = os.path.join(HERE, "docs", "garnet_calc.js")
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js not installed (only needed to check the web page)")
+class WebPageMatchesPython(unittest.TestCase):
+    """docs/garnet_calc.js (the web page) must give the same numbers as Python."""
+
+    def run_js(self, cases):
+        script = ("const g=require(process.argv[1]);let d='';"
+                  "process.stdin.on('data',c=>d+=c).on('end',()=>{"
+                  "const out=JSON.parse(d).map(([wt,z])=>g.recalculate(wt,z));"
+                  "process.stdout.write(JSON.stringify(out));});")
+        p = subprocess.run(["node", "-e", script, JS], input=json.dumps(cases),
+                           capture_output=True, text=True, check=True)
+        return json.loads(p.stdout)
+
+    def test_same_results(self):
+        rnd = random.Random(1)
+        cases = [[GRT1, True], [GRT2, True], [GRT2, False],
+                 [dict(GRT1, Fe2O3=2.5), True]]
+        for _ in range(200):
+            wt = {ox: max(GRT1[ox] * rnd.uniform(0.5, 1.5) + rnd.uniform(-0.05, 0.05), -0.05)
+                  for ox in g.ORDER}
+            wt["Fe2O3"] = rnd.choice([0, 0, 0, rnd.uniform(0, 4)])
+            cases.append([wt, rnd.choice([True, False])])
+        for (wt, z), js in zip(cases, self.run_js(cases)):
+            py = g.recalculate(wt, zero_negatives=z)
+            for key in ("total_wt", "total_cations", "total_oxygens", "XFe_total",
+                        "XFe_ferrous", "charge", "input_total"):
+                self.assertAlmostEqual(js[key], py[key], delta=1e-12, msg=key)
+            for ox in g.ORDER:
+                self.assertAlmostEqual(js["wt"][ox], py["wt"][ox], delta=1e-12)
+                self.assertAlmostEqual(js["cations"][ox], py["cations"][ox], delta=1e-12)
+            for key in ("fe2o3_measured", "zeroed", "charge_note", "cubic_note",
+                        "oct_note", "tet_note", "fe_note"):
+                self.assertEqual(js[key], py[key], msg=key)
 
 
 class OutputSafety(unittest.TestCase):

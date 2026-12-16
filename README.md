@@ -16,6 +16,21 @@ For each analysis it:
 If an analysis has a measured Fe2O3 value above 0, it is normalized to 12
 oxygens instead and Fe³⁺ is not recalculated, which is what the spreadsheet does.
 
+## Easiest way: the web page (no installation)
+
+Open **https://stephencaver.github.io/garnet_recalc/** in any browser (Windows,
+macOS, Linux, Chromebook), drop your spreadsheet on the page, check the results
+table, and click **Download results (.xlsx)**. The file is processed inside
+your browser and is not uploaded anywhere.
+
+**Without internet:** download this repository (green **Code** button →
+**Download ZIP**), unzip it, and double-click `docs/index.html`. The page works
+offline as long as the files in the `docs` folder stay together.
+
+The web page gives the same numbers and the same output layout as the Python
+script. Everything below is only needed if you want to run the Python script
+from a terminal instead.
+
 ---
 
 ## 1. One-time setup
@@ -50,7 +65,8 @@ python -m pip install -r requirements.txt
 python test_garnet_recalc.py
 ```
 
-You should see seventeen lines ending in `ok`, then `OK`. These tests compare the
+You should see eighteen lines ending in `ok`, then `OK`. (One of them says `skipped`
+if Node.js is not installed; that test only checks the web page.) These tests compare the
 script's results with numbers calculated by the original spreadsheet.
 
 ---
@@ -257,6 +273,9 @@ Python is not installed. Install it as described in section 1.
 
 | File | Purpose |
 |---|---|
+| `docs/index.html` | The web page (also served at the GitHub Pages address above). |
+| `docs/garnet_calc.js` | The web page's calculation: a copy of the Python method. The tests check that both give the same numbers (needs Node.js; skipped otherwise). |
+| `docs/xlsx.full.min.js` | SheetJS 0.18.5, used by the web page to read and write spreadsheets (Apache 2.0, see `docs/xlsx.LICENSE`). |
 | `garnet_recalc.py` | The program. |
 | `test_garnet_recalc.py` | Tests against spreadsheet values. Run after any change. |
 | `requirements.txt` | Packages to install. |
