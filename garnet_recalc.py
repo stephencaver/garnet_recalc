@@ -90,6 +90,9 @@ def recalculate(wt_in, zero_negatives=True):
     checked against the original sheet.
     """
     wt = dict(wt_in)
+    if not any(v > 0 for v in wt.values()):
+        raise ValueError("analysis has no positive oxide values (all blank, zero "
+                         "or negative), so it cannot be normalized")
     zeroed = []
     if zero_negatives:
         for ox in ORDER:
@@ -291,9 +294,12 @@ def read_analyses(path, sheet_name, first_col):
         wt = {ox: (v if v is not None else 0.0) for ox, v in zip(ORDER, values)}
         analyses.append({
             "label": str(label) if label is not None else f"(column {letter})",
+            "column": letter,
             "raw": raw,
             "wt": wt,
             "blanks": blanks,
+            # Nothing to normalize: all oxides blank, zero or negative.
+            "empty": not any(v > 0 for v in wt.values()),
         })
     return name, analyses, warnings
 
@@ -490,6 +496,22 @@ def main(argv=None):
         sys.exit(f"No analyses found in sheet '{sheet}' from column {args.first_column} onwards.")
     for w in warnings:
         print("WARNING:", w)
+
+    # Columns with a label but no usable oxide values cannot be normalized
+    # (dividing by a total of zero). Skip them and say which ones they were.
+    skipped = [a for a in analyses if a["empty"]]
+    analyses = [a for a in analyses if not a["empty"]]
+    for a in skipped:
+        print(f"WARNING: skipped column {a['column']} ('{a['label']}'): rows 2-10 "
+              "are all blank, zero or negative.")
+    if not analyses:
+        sys.exit(f"No usable analyses in sheet '{sheet}' from column "
+                 f"{args.first_column} onwards: every column has blank or zero "
+                 "oxide values in rows 2-10.\n"
+                 "Check that the data are in rows 2-10 starting at column "
+                 f"{args.first_column} (use --first-column / --sheet if not).\n"
+                 "If the cells contain formulas, open the file in Excel, save it, "
+                 "and run again (or paste the values as numbers).")
 
     results = [recalculate(a["wt"], zero_negatives=zero_neg) for a in analyses]
     write_output(output, analyses, results, args.first_column,

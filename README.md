@@ -50,7 +50,7 @@ python -m pip install -r requirements.txt
 python test_garnet_recalc.py
 ```
 
-You should see fourteen lines ending in `ok`, then `OK`. These tests compare the
+You should see seventeen lines ending in `ok`, then `OK`. These tests compare the
 script's results with numbers calculated by the original spreadsheet.
 
 ---
@@ -199,6 +199,9 @@ A second sheet, **About**, records the settings used for that run.
 | `The output file is the same as the input file` | You used `-o` with your data file's name. Choose a different name. |
 | `The output file must end in .xlsx` | Change the `-o` name to end in `.xlsx`. |
 | `No analyses found` | Data does not start in column L. Use `--first-column`. |
+| `WARNING: skipped column P (...): rows 2-10 are all blank, zero or negative` | That column has a name in row 1 but no oxide values, so it was left out. Fine if it is a spare or note column; otherwise check its data are in rows 2-10. |
+| `No usable analyses ...` | Every column had blank or zero oxides. Check the data are in rows 2-10 from column L (`--first-column`, `--sheet`). If the cells are formulas, open and save the file in Excel first, or paste them as values. |
+| `ZeroDivisionError: division by zero` | Older version of the script hitting an empty column. Download the latest `garnet_recalc.py`. |
 
 ### Windows: "Python was not found"
 
